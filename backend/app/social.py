@@ -23,7 +23,7 @@ def busy_for(db,user,day):
     for slot in db.query(SlotTemplate).join(Registration,Registration.slot_id==SlotTemplate.id).filter(Registration.user_id==user.id,SlotTemplate.day==day):
         intervals.append((slot.start,slot.end))
     for e in db.query(PersonalEvent).filter_by(user_id=user.id,day=day): intervals.append((e.start,e.end))
-    for m in db.query(Meetup).join(MeetupMember).filter(MeetupMember.user_id==user.id,Meetup.day==day): intervals.append((m.start,m.end))
+    for m in db.query(Meetup).join(MeetupMember).filter(MeetupMember.user_id==user.id,Meetup.day==day, (MeetupMember.status=='accepted') | (Meetup.creator_id==user.id)): intervals.append((m.start,m.end))
     # Latest published timetable is the active semester schedule; drafts do not apply.
     timetable=db.query(Timetable).filter_by(published=True).order_by(Timetable.id.desc()).first()
     if timetable and user.section_id:

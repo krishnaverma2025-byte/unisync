@@ -158,6 +158,7 @@ class Meetup(Base):
     __table_args__ = (CheckConstraint('day >= 0 AND day <= 4'), CheckConstraint('start >= 0 AND end <= 1440 AND end > start'))
 class MeetupMember(Base):
     __tablename__ = 'meetup_members'
+    status = Column(String, nullable=False, default='invited')
     id = Column(Integer, primary_key=True)
     meetup_id = Column(Integer, ForeignKey('meetups.id', ondelete='CASCADE'), nullable=False)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
