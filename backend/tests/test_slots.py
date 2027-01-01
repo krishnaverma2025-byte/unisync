@@ -26,3 +26,23 @@ def test_distinct_systems(db):
     assert (lab.start,lab.end)==(531,580)
     with pytest.raises(ValueError): map_codes(db,'LAB',['A1'])
     with pytest.raises(ValueError): map_codes(db,'THEORY',['A1/L1'])
+
+def test_every_lab_clock_boundary():
+    from app.slots import LAB_TIMES, THEORY_TIMES
+    rows=template_rows()
+    assert sum(r['system']=='THEORY' for r in rows)==55
+    for day in range(5):
+        labs=[r for r in rows if r['day']==day and r['system']=='LAB']
+        assert [(r['start'],r['end']) for r in labs]==LAB_TIMES
+        assert all(not (r['start']<840 and r['end']>800) for r in labs)
+    for r in rows:
+        if r['system']=='THEORY':
+            assert (r['start'],r['end'])==THEORY_TIMES[r['period']-1]
+
+def test_overlap_import_preserves_previous_schedule(client):
+    from conftest import headers
+    h=headers(client,'krishna@unisync.local')
+    old=client.get('/schedule',headers=h).json()['slots']
+    r=client.put('/schedule',headers=h,json={'selections':[{'system':'THEORY','codes':['F1']},{'system':'LAB','codes':['L2']}]})
+    assert r.status_code==409
+    assert client.get('/schedule',headers=h).json()['slots']==old

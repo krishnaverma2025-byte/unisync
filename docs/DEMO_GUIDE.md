@@ -1,0 +1,3 @@
+# Demonstration
+
+Set DEMO_PASSWORD locally, seed, and start backend/frontend using README. Sign in with admin@unisync.local and the configured password. Review academic data, generate alternatives, inspect validation and publish. Export PDF and Excel. Sign in with meera@unisync.local to inspect workload. Sign in with krishna@unisync.local to import slots, choose accepted friends and find a common interval. Create a plan. Sign in with aanya@unisync.local, open My schedule, accept the invitation and verify that the interval becomes busy. Declining releases guest availability. Existing accounts retain their passwords during seeding.

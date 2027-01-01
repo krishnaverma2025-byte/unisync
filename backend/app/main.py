@@ -164,6 +164,11 @@ def import_schedule(data:ImportSchedule,user=Depends(current_user),db=Depends(ge
         for selection in data.selections:
             for slot in map_codes(db,selection.system,selection.codes): selected[slot.id]=slot
     except ValueError as e: raise HTTPException(422,str(e))
+    slots=list(selected.values())
+    for i,left in enumerate(slots):
+        for right in slots[i+1:]:
+            if left.day==right.day and left.start<right.end and right.start<left.end:
+                raise HTTPException(409,f'Overlapping registrations: {left.code} and {right.code}')
     db.query(Registration).filter_by(user_id=user.id).delete()
     db.add_all(Registration(user_id=user.id,slot_id=id) for id in selected); commit(db)
     return [dump(s) for s in selected.values()]
@@ -172,7 +177,7 @@ def schedule(user=Depends(current_user),db=Depends(get_db)):
     return {'slots':[dump(s) for s in db.query(SlotTemplate).join(Registration).filter(Registration.user_id==user.id)],'busy':{day:busy_for(db,user,day) for day in range(5)}}
 @app.get('/people')
 def people(q:str='',user=Depends(current_user),db=Depends(get_db)):
-    return [{'id':u.id,'name':u.name,'email':u.email} for u in db.query(User).filter(User.id!=user.id,User.name.ilike(f'%{q}%')).limit(50)]
+    return [{'id':u.id,'name':u.name} for u in db.query(User).filter(User.id!=user.id,User.name.ilike(f'%{q}%')).limit(50)]
 @app.get('/friends')
 def friends(user=Depends(current_user),db=Depends(get_db)):
     result=[]
@@ -237,7 +242,7 @@ class MeetupInput(EventInput):
     user_ids:list[int]=Field(default=[],max_length=30)
 @app.get('/meetups')
 def meetups(user=Depends(current_user),db=Depends(get_db)):
-    return [dict(dump(m),members=[x.user_id for x in db.query(MeetupMember).filter_by(meetup_id=m.id)]) for m in db.query(Meetup).join(MeetupMember).filter(MeetupMember.user_id==user.id)]
+    return [dict(dump(m),members=[x.user_id for x in db.query(MeetupMember).filter_by(meetup_id=m.id)], my_status=db.query(MeetupMember).filter_by(meetup_id=m.id,user_id=user.id).one().status) for m in db.query(Meetup).join(MeetupMember).filter(MeetupMember.user_id==user.id)]
 @app.post('/meetups')
 def create_meetup(data:MeetupInput,user=Depends(current_user),db=Depends(get_db)):
     if data.start>=data.end: raise HTTPException(422,'End must follow start')
@@ -246,7 +251,24 @@ def create_meetup(data:MeetupInput,user=Depends(current_user),db=Depends(get_db)
     if any(a<data.end and b>data.start for u in users for a,b in busy_for(db,u,data.day)):
         raise HTTPException(409,'Someone is busy during this meetup')
     m=Meetup(creator_id=user.id,**data.model_dump(exclude={'user_ids'})); db.add(m); db.flush()
-    db.add_all(MeetupMember(meetup_id=m.id,user_id=u.id) for u in users); commit(db); return dump(m)
+    db.add_all(MeetupMember(meetup_id=m.id,user_id=u.id,status='accepted' if u.id==user.id else 'invited') for u in users); commit(db); return dump(m)
+class RSVPInput(BaseModel):
+    status:Literal['accepted','declined']
+@app.post('/meetups/{id}/rsvp')
+def rsvp_meetup(id:int,data:RSVPInput,user=Depends(current_user),db=Depends(get_db)):
+    # Serialize responses for the same account on PostgreSQL.
+    db.query(User).filter_by(id=user.id).with_for_update().one()
+    m=must_get(db,Meetup,id)
+    member=db.query(MeetupMember).filter_by(meetup_id=id,user_id=user.id).first()
+    if not member: raise HTTPException(403,'Not invited to this meetup')
+    if m.creator_id==user.id: raise HTTPException(409,'Organizers must cancel their meetup instead')
+    if member.status==data.status: return dump(member)
+    if data.status=='accepted':
+        if any(a<m.end and b>m.start for a,b in busy_for(db,user,m.day)):
+            raise HTTPException(409,'Your schedule now conflicts with this invitation')
+    member.status=data.status
+    commit(db)
+    return dump(member)
 @app.delete('/meetups/{id}')
 def cancel_meetup(id:int,user=Depends(current_user),db=Depends(get_db)):
     m=must_get(db,Meetup,id)

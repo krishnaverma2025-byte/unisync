@@ -13,5 +13,5 @@ def test_events_and_meetups_are_busy(db):
     user=db.query(User).filter_by(email='aanya@unisync.local').one()
     assert (960,990) in busy_for(db,user,0)
     meetup=Meetup(creator_id=user.id,title='Meet',day=0,start=1000,end=1040)
-    db.add(meetup);db.flush();db.add(MeetupMember(meetup_id=meetup.id,user_id=user.id));db.commit()
+    db.add(meetup);db.flush();db.add(MeetupMember(meetup_id=meetup.id,user_id=user.id,status="accepted"));db.commit()
     assert (1000,1040) in busy_for(db,user,0)

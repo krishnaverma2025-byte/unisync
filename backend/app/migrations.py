@@ -5,6 +5,7 @@ new foreign keys without resetting registrations, accounts or timetable entries.
 from sqlalchemy import inspect, text
 from .db import Base
 UPGRADE = {
+    'meetup_members': {'status': "VARCHAR NOT NULL DEFAULT 'invited'"},
     'faculty': {'max_classes_day':'INTEGER NOT NULL DEFAULT 6 CHECK (max_classes_day > 0)', 'max_classes_week':'INTEGER NOT NULL DEFAULT 24 CHECK (max_classes_week > 0)'},
     'subjects': {'credits':'INTEGER NOT NULL DEFAULT 3 CHECK (credits >= 0)', 'difficulty':'INTEGER NOT NULL DEFAULT 3 CHECK (difficulty >= 1 AND difficulty <= 5)'},
     'sections': {'semester_id':'INTEGER REFERENCES semesters(id)'},
